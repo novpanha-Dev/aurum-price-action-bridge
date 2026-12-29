@@ -91,7 +91,7 @@ def connect_mt5() -> dict:
 
         try:
             terminal_file = Path(TERMINAL_PATH)
-            init_args = {"timeout": 6000}
+            init_args = {"timeout": 30000}
             if terminal_file.exists():
                 init_args["path"] = str(terminal_file)
             if not mt5.initialize(**init_args):
