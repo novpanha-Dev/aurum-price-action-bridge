@@ -14,6 +14,7 @@ import JournalPage from './pages/JournalPage.jsx'
 import { makeJournalEntry, readJournal, writeJournal } from './lib/journal.js'
 
 const timeframes = ['5m', '15m', '1h', '4h', '1d']
+const localBridgeEnabled = import.meta.env.VITE_ENABLE_LOCAL_BRIDGE !== 'false'
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'Market chart', icon: CandlestickChart },
@@ -144,7 +145,9 @@ export default function App() {
   const [fitContentRevision, setFitContentRevision] = useState(0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [feedStatus, setFeedStatus] = useState('disconnected')
-  const [feedMessage, setFeedMessage] = useState('Open the Exness MT5 desktop terminal, sign into your Standard account, then connect here.')
+  const [feedMessage, setFeedMessage] = useState(localBridgeEnabled
+    ? 'Open the Exness MT5 desktop terminal, sign into your Standard account, then connect here.'
+    : 'Hosted preview uses sample data. Run this project locally for Exness MT5 and ChatGPT bridge access.')
   const [liveData, setLiveData] = useState(null)
   const [connecting, setConnecting] = useState(false)
   const [rewardRatio, setRewardRatio] = useState(2)
@@ -164,6 +167,10 @@ export default function App() {
   const onOpenSettings = () => setActivePage('Settings')
 
   useEffect(() => {
+    if (!localBridgeEnabled) {
+      setFeedStatus('disconnected')
+      return undefined
+    }
     let active = true
     setFeedStatus((current) => ['live', 'limited_history', 'stale'].includes(current) ? 'loading' : current)
     const poll = async () => {
@@ -187,6 +194,7 @@ export default function App() {
   }, [timeframe])
 
   useEffect(() => {
+    if (!localBridgeEnabled) return undefined
     let active = true
     const pollCommand = async () => {
       try {
@@ -211,6 +219,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (!localBridgeEnabled) return undefined
     const syncState = () => fetch('/api/chart/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -222,6 +231,11 @@ export default function App() {
   }, [activePage, timeframe, showEma, showZones, fitContentRevision])
 
   const connectMt5 = async () => {
+    if (!localBridgeEnabled) {
+      setFeedStatus('bridge_offline')
+      setFeedMessage('This hosted preview is sample-data only. Run the project locally to connect Exness MT5.')
+      return
+    }
     setConnecting(true)
     try {
       const response = await fetch('/api/connect', { method: 'POST' })

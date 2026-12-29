@@ -23,6 +23,10 @@ If the bridge is unavailable or no fresh quote has arrived, the interface clearl
 
 4. Open the Vite URL in your browser, then click **Connect MT5**. The bridge attaches to the configured desktop terminal and verifies the connected broker is Exness before returning a quote.
 
+## Public website
+
+The public sample preview is deployed at [https://novpanha-dev.github.io/aurum-price-action-bridge/](https://novpanha-dev.github.io/aurum-price-action-bridge/). GitHub Pages builds and publishes it from `main`. The hosted preview uses sample data because MT5 and MCP run locally on your computer; use the local setup above for broker quotes and ChatGPT chart control.
+
 ## Connect ChatGPT
 
 This project includes a local MCP server at `http://127.0.0.1:8766/mcp`. It exposes:
