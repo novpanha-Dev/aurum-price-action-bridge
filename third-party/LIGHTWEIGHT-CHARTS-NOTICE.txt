@@ -1,0 +1,5 @@
+TradingView Lightweight Charts™
+Copyright © 2025 TradingView, Inc. https://www.tradingview.com/
+
+This project uses TradingView Lightweight Charts under the Apache License 2.0.
+See LIGHTWEIGHT-CHARTS-LICENSE.txt for the license text.
