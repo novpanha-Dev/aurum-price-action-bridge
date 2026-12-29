@@ -18,7 +18,7 @@ function timeLabel(time, timeframe) {
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-export default function TradingViewChart({ candles, analysis, timeframe, showEma, showZones, fitContentRevision = 0, live, stale, digits = 3 }) {
+export default function TradingViewChart({ candles, analysis, tradePlan, timeframe, showEma, showZones, fitContentRevision = 0, zoomLevel = 8, theme = 'dark', live, stale, digits = 3 }) {
   const hostRef = useRef(null)
   const chartRef = useRef(null)
   const candleRef = useRef(null)
@@ -34,32 +34,36 @@ export default function TradingViewChart({ candles, analysis, timeframe, showEma
   useEffect(() => {
     const host = hostRef.current
     if (!host) return undefined
+    const light = theme === 'light'
+    const palette = light
+      ? { background: '#ffffff', text: '#526071', grid: '#e8edf2', border: '#d8e0e8', crosshair: '#8290a0', crosshairLabel: '#526273' }
+      : { background: '#10141a', text: '#aab4c2', grid: '#252d37', border: '#303946', crosshair: '#8793a3', crosshairLabel: '#3c4858' }
     const chart = createChart(host, {
       width: Math.max(320, host.clientWidth),
       height: Math.max(210, host.clientHeight),
       layout: {
-        background: { type: ColorType.Solid, color: '#10141a' },
-        textColor: '#8590a0',
-        fontFamily: "'DM Sans', Inter, sans-serif",
-        fontSize: 10,
+        background: { type: ColorType.Solid, color: palette.background },
+        textColor: palette.text,
+        fontFamily: "'Noto Sans Khmer', 'DM Sans', Inter, sans-serif",
+        fontSize: 12,
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: '#1d242d', style: LineStyle.Dotted },
-        horzLines: { color: '#1d242d', style: LineStyle.Dotted },
+        vertLines: { color: palette.grid, style: LineStyle.Dotted },
+        horzLines: { color: palette.grid, style: LineStyle.Dotted },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: '#697485', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#313b49' },
-        horzLine: { color: '#697485', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#313b49' },
+        vertLine: { color: palette.crosshair, width: 1, style: LineStyle.Dashed, labelBackgroundColor: palette.crosshairLabel },
+        horzLine: { color: palette.crosshair, width: 1, style: LineStyle.Dashed, labelBackgroundColor: palette.crosshairLabel },
       },
-      rightPriceScale: { borderColor: '#252d38', minimumWidth: 74, scaleMargins: { top: 0.12, bottom: 0.12 } },
+      rightPriceScale: { borderColor: palette.border, minimumWidth: 82, scaleMargins: { top: 0.12, bottom: 0.12 } },
       timeScale: {
-        borderColor: '#252d38',
+        borderColor: palette.border,
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 3,
-        barSpacing: 8,
+        barSpacing: zoomLevel,
         tickMarkFormatter: (time) => {
           if (demoRef.current && typeof time === 'number') return `B${String(timeMapRef.current.get(time) ?? '').padStart(2, '0')}`
           return timeLabel(time, timeframeRef.current)
@@ -112,7 +116,7 @@ export default function TradingViewChart({ candles, analysis, timeframe, showEma
       ema50Ref.current = null
       markersRef.current = null
     }
-  }, [digits])
+  }, [digits, theme])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -166,11 +170,17 @@ export default function TradingViewChart({ candles, analysis, timeframe, showEma
       priceLinesRef.current.push(candleSeries.createPriceLine({ price: analysis.resistance, color: 'rgba(225,108,118,.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Potential resistance' }))
       priceLinesRef.current.push(candleSeries.createPriceLine({ price: analysis.support, color: 'rgba(67,195,156,.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Potential support' }))
     }
+    if (tradePlan) {
+      priceLinesRef.current.push(candleSeries.createPriceLine({ price: tradePlan.entry, color: '#d7b873', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'ENTRY' }))
+      priceLinesRef.current.push(candleSeries.createPriceLine({ price: tradePlan.stopLoss, color: '#df7d85', lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'SL' }))
+      priceLinesRef.current.push(candleSeries.createPriceLine({ price: tradePlan.takeProfit, color: '#50c6a0', lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'TP' }))
+    }
+    chart.timeScale().applyOptions({ barSpacing: zoomLevel })
     if (fitRequested || (historyChanged && (timeframeChanged || !previousMeta))) chart.timeScale().fitContent()
     if (chart.timeScale().getVisibleLogicalRange() === null) chart.timeScale().fitContent()
     timeframeRef.current = timeframe
     seriesMetaRef.current = { firstTime: chartData[0].time, count: chartData.length, showEma, fitContentRevision }
-  }, [analysis, candles, timeframe, showEma, showZones, fitContentRevision, live, stale])
+  }, [analysis, candles, tradePlan, timeframe, showEma, showZones, fitContentRevision, zoomLevel, theme, live, stale])
 
   return <div className="tradingview-canvas" ref={hostRef} role="img" aria-label={`${timeframe} XAUUSD candlestick chart powered by TradingView Lightweight Charts`} />
 }

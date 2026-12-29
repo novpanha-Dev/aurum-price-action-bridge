@@ -99,3 +99,40 @@ export function analyzeDemoMarket(candles) {
     last,
   }
 }
+
+export function createTradePlan(analysis, candles, options = {}) {
+  const { ratio = 2, entryPrice, tickSize, digits = 3, source = 'DEMO', stale = false } = options
+  if (!analysis || !candles?.length || !['BUY', 'SELL'].includes(analysis.direction) || stale) return null
+  if (!Number.isFinite(entryPrice) || !Number.isFinite(analysis.atr) || analysis.atr <= 0) return null
+
+  const isBuy = analysis.direction === 'BUY'
+  const recent = candles.slice(-12)
+  const safeTick = Number.isFinite(tickSize) && tickSize > 0 ? tickSize : 10 ** -digits
+  const swingLow = Math.min(...recent.map((bar) => bar.low))
+  const swingHigh = Math.max(...recent.map((bar) => bar.high))
+  const volatilityStop = isBuy ? entryPrice - analysis.atr * 1.5 : entryPrice + analysis.atr * 1.5
+  const structuralStop = isBuy ? swingLow - safeTick : swingHigh + safeTick
+  const rawStop = isBuy ? Math.min(volatilityStop, structuralStop) : Math.max(volatilityStop, structuralStop)
+  const roundToTick = (value, direction) => {
+    const units = value / safeTick
+    const roundedUnits = direction === 'down' ? Math.floor(units + 1e-9) : Math.ceil(units - 1e-9)
+    return Number((roundedUnits * safeTick).toFixed(digits))
+  }
+  const entry = Number(entryPrice.toFixed(digits))
+  const stopLoss = roundToTick(rawStop, isBuy ? 'down' : 'up')
+  const riskDistance = Math.abs(entry - stopLoss)
+  if (!Number.isFinite(riskDistance) || riskDistance < safeTick) return null
+  const targetPrice = isBuy ? entry + riskDistance * ratio : entry - riskDistance * ratio
+  const takeProfit = roundToTick(targetPrice, isBuy ? 'up' : 'down')
+
+  return {
+    direction: analysis.direction,
+    entry,
+    stopLoss,
+    takeProfit,
+    riskDistance: Number(riskDistance.toFixed(digits)),
+    rewardRatio: ratio,
+    source,
+    method: 'ATR(14) × 1.5 and 12-bar swing structure',
+  }
+}

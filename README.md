@@ -27,6 +27,8 @@ If the bridge is unavailable or no fresh quote has arrived, the interface clearl
 
 The public sample preview is deployed at [https://novpanha-dev.github.io/aurum-price-action-bridge/](https://novpanha-dev.github.io/aurum-price-action-bridge/). GitHub Pages builds and publishes it from `main`. The hosted preview uses sample data because MT5 and MCP run locally on your computer; use the local setup above for broker quotes and ChatGPT chart control.
 
+The dashboard supports English and Khmer, a light/dark theme switch, chart zoom controls, and a fit-to-chart control. Entry, stop loss, and take profit appear after the local rules produce a directional BUY or SELL candidate. The levels are drawn on the chart and saved with a journal entry.
+
 ## Connect ChatGPT
 
 This project includes a local MCP server at `http://127.0.0.1:8766/mcp`. It exposes:
@@ -66,6 +68,6 @@ The current analysis is a transparent deterministic preview based on EMA, RSI, M
 
 Directional setup candidates can be saved to a browser-local journal. Journal statuses and notes are manually entered; results are not verified against account fills or historical broker data.
 
-The requested 1:2R and 1:3R target profiles are recorded in settings. Entry, stop loss, take profit, and position sizing remain disabled until the stop-distance/pip convention is confirmed from the actual MT5 symbol tick rules. The supplied `digits: 3` alone is not used to guess the pip size.
+The 1:2R and 1:3R target profiles set the estimated take-profit distance. Stop loss uses the farther of 1.5 × ATR(14) or the recent 12-bar swing plus one tick; take profit uses the selected R ratio. Live plans use the connected symbol's tick size and price precision. Demo plans use the displayed precision as a sample only. These are reference levels for review and do not place orders or size a position.
 
 News, economic-calendar events, trade execution, and real signal performance history are not connected.

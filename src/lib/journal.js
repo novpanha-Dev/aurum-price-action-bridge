@@ -18,14 +18,17 @@ export function writeJournal(entries) {
   }
 }
 
-export function makeJournalEntry({ analysis, timeframe, price, ratio, source, symbol }) {
+export function makeJournalEntry({ analysis, timeframe, price, ratio, source, symbol, tradePlan }) {
   return {
     id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
     createdAt: new Date().toISOString(),
     symbol,
     timeframe,
     direction: analysis.direction,
-    entryReference: price,
+    entryReference: tradePlan?.entry ?? price,
+    stopLoss: tradePlan?.stopLoss ?? null,
+    takeProfit: tradePlan?.takeProfit ?? null,
+    riskDistance: tradePlan?.riskDistance ?? null,
     targetR: ratio,
     status: 'watching',
     source,
