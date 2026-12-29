@@ -11,7 +11,7 @@ import { analyzeDemoMarket, createDemoCandles, createTradePlan } from './lib/ana
 import TradingViewChart from './components/TradingViewChart.jsx'
 import SetupsPage from './pages/SetupsPage.jsx'
 import JournalPage from './pages/JournalPage.jsx'
-import { makeJournalEntry, readJournal, writeJournal } from './lib/journal.js'
+import { makeJournalEntry, readJournal, resolveJournalOutcomes, writeJournal } from './lib/journal.js'
 import { useI18n } from './lib/i18n.jsx'
 
 const timeframes = ['5m', '15m', '1h', '4h', '1d']
@@ -89,7 +89,7 @@ function SignalPanel({ analysis, tradePlan, feedStatus, onViewSetups }) {
   ]
   return <section className="panel signal-panel"><div className="panel-heading"><div><div className="section-title-row"><h2>{t('Analysis snapshot')}</h2><Tag tone={liveInput ? 'green' : 'gold'} dot>{liveInput ? t('LIVE RULE PREVIEW') : t('RULE-BASED DEMO')}</Tag></div><p>{liveInput ? t('Live MT5 bars · no connected AI service') : t('Sample bars · no connected AI service')}</p></div></div>
     <div className={`signal-status ${directionTone}`}><div className="signal-status-icon">{isWait ? <Clock3 size={19} /> : analysis.direction === 'BUY' ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />}</div><div className="signal-status-copy"><span>{t('MARKET BIAS')}</span><strong>{isWait ? t('Wait for confirmation') : `${t(analysis.direction)} ${t('bias')}`}</strong></div><div className="signal-score"><strong>{analysis.confidence}%</strong><span>{t('alignment score')}</span></div></div>
-    <div className="score-track"><i style={{ width: `${analysis.confidence}%` }} /></div><div className="signal-note"><Sparkles size={16} /><span>{liveInput ? t('Local rules compare broker-bar EMA, RSI and MACD alignment. This score is not win probability.') : t('Demo rules compare EMA, RSI and MACD alignment. This score is not win probability.')}</span></div>
+    <div className="score-track"><i style={{ width: `${analysis.confidence}%` }} /></div><div className="signal-note"><Sparkles size={16} /><span>{t('Signals need 200 bars and at least 3 of 4 checks: price/EMA20, EMA20/50, EMA50/200, and RSI. MACD is shown as context. This score is not win probability.')}</span></div>
     <div className="signal-checks">{checks.map((check) => <div className="signal-check" key={check.label}><span className="check-label"><i className={check.tone} />{t(check.label)}</span><span className={`check-value ${check.tone}`}>{t(check.value)}</span></div>)}</div>
     <div className="trade-levels"><div className="trade-levels-heading"><span>{t('TRADE PLAN')}</span><Tag tone={tradePlan ? liveInput ? 'green' : 'gold' : 'neutral'}>{tradePlan ? liveInput ? t('LEVELS READY') : t('DEMO ONLY') : t('NOT ACTIVE')}</Tag></div>{tradePlan ? <><div className="trade-plan-grid"><div><span>{t('Entry')}</span><strong>${money(tradePlan.entry)}</strong></div><div><span>{t('Stop loss')}</span><strong className="text-red">${money(tradePlan.stopLoss)}</strong></div><div><span>{t('Take profit')} · 1:{tradePlan.rewardRatio}R</span><strong className="text-green">${money(tradePlan.takeProfit)}</strong></div></div><p className="trade-plan-method">{t('Automated rule estimate · review before use')}: {t('based on ATR and recent swing structure')}</p></> : <div className="empty-trade-plan"><div className="empty-trade-icon"><LockKeyhole size={16} /></div><div><strong>{isWait ? t('No directional candidate') : t('Risk levels not calculated')}</strong><span>{t('Price levels appear after a directional rule result.')}</span></div></div>}</div>
     <button className="secondary-button signal-button" type="button" onClick={onViewSetups}>{t('View setup details')} <ArrowRight size={16} /></button>
@@ -121,7 +121,7 @@ function NewsPanel() {
 
 function JournalPanel({ entries, onOpen }) {
   const { t } = useI18n()
-  return <section className="panel journal-panel"><div className="panel-heading compact-heading"><div><h2>{t('Recent activity')}</h2><p>{t('Setup tracking saved on this device')}</p></div><button className="text-button" onClick={onOpen}>{t('View journal')} <ArrowRight size={15} /></button></div>{entries.length ? <div className="recent-entry-list">{entries.slice(0, 3).map((entry) => <button className="recent-entry" key={entry.id} onClick={onOpen}><span className={`recent-direction ${entry.direction.toLowerCase()}`}>{t(entry.direction)}</span><span className="recent-entry-copy"><strong>{entry.symbol} · {entry.timeframe.toUpperCase()}</strong><small>{t('Entry')} ${money(entry.entryReference)} · 1:{entry.targetR}R</small></span><Tag tone={entry.source === 'LIVE' ? 'green' : 'gold'}>{t(entry.source)}</Tag><ArrowRight size={15} /></button>)}</div> : <div className="journal-empty"><div className="journal-empty-icon"><WalletCards size={19} /></div><strong>{t('No setups journaled yet')}</strong><span>{t('Review a setup and save it to start tracking its outcome.')}</span></div>}</section>
+  return <section className="panel journal-panel"><div className="panel-heading compact-heading"><div><h2>{t('Recent signals')}</h2><p>{t('Signal history is stored locally on this device.')}</p></div><button className="text-button" onClick={onOpen}>{t('View journal')} <ArrowRight size={15} /></button></div>{entries.length ? <div className="recent-entry-list">{entries.slice(0, 3).map((entry) => <button className="recent-entry" key={entry.id} onClick={onOpen}><span className={`recent-direction ${entry.direction.toLowerCase()}`}>{t(entry.direction)}</span><span className="recent-entry-copy"><strong>{entry.symbol} · {entry.timeframe.toUpperCase()}</strong><small>{t('Entry')} ${money(entry.entryReference)} · 1:{entry.targetR}R · {t(entry.status === 'target' ? 'Target reached' : entry.status === 'stopped' ? 'Stopped out' : entry.status === 'ambiguous' ? 'Needs review' : 'Watching')}</small></span><Tag tone={entry.source === 'LIVE' ? 'green' : 'gold'}>{t(entry.source)}</Tag><ArrowRight size={15} /></button>)}</div> : <div className="journal-empty"><div className="journal-empty-icon"><WalletCards size={19} /></div><strong>{t('No signals recorded yet')}</strong><span>{t('Directional signals are recorded automatically here.')}</span></div>}</section>
 }
 
 function ProviderCard({ feedStatus, feedMessage, onConnect, onDisconnect, connecting }) {
@@ -193,6 +193,15 @@ export default function App() {
   const [connecting, setConnecting] = useState(false)
   const [rewardRatio, setRewardRatio] = useState(2)
   const [journalEntries, setJournalEntries] = useState(() => readJournal())
+  const journalEntriesRef = useRef(journalEntries)
+  const commitJournalEntries = useCallback((update) => {
+    const current = journalEntriesRef.current
+    const next = typeof update === 'function' ? update(current) : update
+    if (next === current) return
+    journalEntriesRef.current = next
+    writeJournal(next)
+    setJournalEntries(next)
+  }, [])
   const lastChartCommandId = useRef(0)
   const demoCandles = useMemo(() => createDemoCandles(timeframe), [timeframe])
   const hasLiveQuote = liveData && ['live', 'limited_history', 'stale'].includes(feedStatus) && Number.isFinite(liveData.bid)
@@ -216,6 +225,12 @@ export default function App() {
     source: liveAnalysis ? 'LIVE' : 'DEMO',
     stale: feedStatus === 'stale',
   }), [analysis, sourceCandles, rewardRatio, planEntryPrice, liveData, liveAnalysis, feedStatus])
+  const signalSource = liveAnalysis ? 'LIVE' : 'DEMO'
+  const signalSymbol = liveData?.symbol || 'XAUUSDm'
+  const signalBarTime = sourceCandles.at(-1)?.time
+  const signalKey = tradePlan && Number.isFinite(signalBarTime)
+    ? `${signalSource}:${signalSymbol}:${timeframe}:${signalBarTime}:${analysis.direction}`
+    : null
   const comparisonPrice = liveAnalysis ? price : analysis.price
   const positive = comparisonPrice >= chartCandles[0].open
   const change = ((comparisonPrice - chartCandles[0].open) / chartCandles[0].open) * 100
@@ -229,6 +244,34 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language === 'km' ? 'km' : 'en'
   }, [language])
+
+  useEffect(() => {
+    if (!signalKey || !tradePlan) return
+    const entry = makeJournalEntry({
+      analysis,
+      timeframe,
+      price: tradePlan.entry,
+      ratio: rewardRatio,
+      source: signalSource,
+      symbol: signalSymbol,
+      tradePlan,
+      signalKey,
+      signalBarTime,
+    })
+    commitJournalEntries((current) => current.some((saved) => saved.signalKey === signalKey) ? current : [entry, ...current])
+  }, [analysis, timeframe, rewardRatio, signalSource, signalSymbol, tradePlan, signalKey, signalBarTime, commitJournalEntries])
+
+  useEffect(() => {
+    if (!sourceCandles.length) return
+    const source = hasLiveBars ? 'LIVE' : 'DEMO'
+    const next = resolveJournalOutcomes(journalEntriesRef.current, {
+      symbol: signalSymbol,
+      timeframe,
+      source,
+      candles: sourceCandles,
+    })
+    if (next !== journalEntriesRef.current) commitJournalEntries(next)
+  }, [sourceCandles, timeframe, signalSymbol, hasLiveBars, commitJournalEntries])
 
   useEffect(() => {
     if (!localBridgeEnabled) {
@@ -327,33 +370,15 @@ export default function App() {
     setFeedStatus('disconnected')
     setFeedMessage('Disconnected by user. The dashboard has returned to clearly marked sample data.')
   }
-  const sourceLabel = liveAnalysis ? 'LIVE' : 'DEMO'
-  const isDuplicate = analysis.direction !== 'WAIT' && journalEntries.some((entry) => entry.status === 'watching' && entry.direction === analysis.direction && entry.timeframe === timeframe && entry.source === sourceLabel && Date.now() - new Date(entry.createdAt).getTime() < 30 * 60 * 1000)
-  const saveSetup = () => {
-    if (!tradePlan || analysis.direction === 'WAIT' || feedStatus === 'stale' || isDuplicate) return
-    const entry = makeJournalEntry({ analysis, timeframe, price, ratio: rewardRatio, source: sourceLabel, symbol: liveData?.symbol || 'XAUUSDm', tradePlan })
-    setJournalEntries((current) => {
-      const next = [entry, ...current]
-      writeJournal(next)
-      return next
-    })
-  }
   const updateJournalEntry = (id, changes) => {
-    setJournalEntries((current) => {
-      const next = current.map((entry) => entry.id === id ? { ...entry, ...changes, updatedAt: new Date().toISOString() } : entry)
-      writeJournal(next)
-      return next
-    })
+    commitJournalEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...changes, updatedAt: new Date().toISOString() } : entry))
   }
   const deleteJournalEntry = (id) => {
-    setJournalEntries((current) => {
-      const next = current.filter((entry) => entry.id !== id)
-      writeJournal(next)
-      return next
-    })
+    commitJournalEntries((current) => current.filter((entry) => entry.id !== id))
   }
   const openSetups = () => setActivePage('Setups')
-  const setupCount = journalEntries.filter((entry) => entry.status === 'watching').length
+  const openJournal = () => setActivePage('Journal')
+  const setupCount = journalEntries.filter((entry) => entry.status === 'watching' || entry.status === 'ambiguous').length
   const displayDate = new Date().toLocaleDateString(language === 'km' ? 'km-KH' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase()
 
   return <div className={`app-shell theme-${theme}`}>
@@ -368,7 +393,7 @@ export default function App() {
           <div className="metrics-grid"><MetricCard icon={TrendingUp} label={t('Market direction')} value={t(analysis.direction === 'WAIT' ? 'Neutral' : analysis.direction === 'BUY' ? 'Bullish' : 'Bearish')} note={liveAnalysis ? t('Rule preview · live MT5 bars') : t('Rule preview · sample bars')} tone={analysis.direction === 'WAIT' ? 'gold' : analysis.direction === 'BUY' ? 'green' : 'red'} extra={liveAnalysis ? t('LIVE INPUT') : t('DEMO')} /><MetricCard icon={Activity} label={t('Volatility (ATR 14)')} value={`$${analysis.atr.toFixed(2)}`} note={liveAnalysis ? t('MT5 bars · selected timeframe') : t('Sample bars')} tone="gold" /><MetricCard icon={Gauge} label={t('RSI momentum')} value={analysis.rsi.toFixed(1)} note={t(analysis.rsi > 60 ? 'Momentum elevated' : analysis.rsi < 40 ? 'Momentum subdued' : 'Neutral zone')} tone={analysis.rsi > 60 ? 'green' : analysis.rsi < 40 ? 'red' : 'gold'} extra="14" /><MetricCard icon={Target} label={t('Signal alignment')} value={`${analysis.confidence}%`} note={t('Not win probability')} tone="violet" extra={t('RULES')} /></div>
           <div className="dashboard-grid"><div className="dashboard-main"><PriceChart candles={sourceCandles} analysis={analysis} tradePlan={tradePlan} timeframe={timeframe} onTimeframe={setTimeframe} showEma={showEma} setShowEma={setShowEma} showZones={showZones} setShowZones={setShowZones} fitContentRevision={fitContentRevision} setFitContentRevision={setFitContentRevision} zoomLevel={zoomLevel} setZoomLevel={setZoomLevel} theme={theme} feedStatus={hasLiveBars ? feedStatus : 'disconnected'} liveData={liveData} /><IndicatorPanel analysis={analysis} liveInput={hasLiveBars && actualConnection} /><JournalPanel entries={journalEntries} onOpen={() => setActivePage('Journal')} /></div><div className="dashboard-side"><SignalPanel analysis={analysis} tradePlan={tradePlan} feedStatus={hasLiveBars ? feedStatus : 'disconnected'} onViewSetups={openSetups} /><StructurePanel analysis={analysis} liveInput={hasLiveBars && actualConnection} /><NewsPanel /></div></div>
           <footer className="page-footer"><span><ShieldCheck size={14} /> {liveAnalysis ? t('Read-only market analysis. This app does not place MT5 orders.') : hasLiveQuote ? t('A broker quote is available, but this timeframe is using sample bars for analysis.') : t('Sample data only until Exness MT5 connects. Not a live quote.')}</span><span>{t('Data status')}: <strong>{liveAnalysis ? 'Exness MT5' : hasLiveQuote ? t('Quote + sample bars') : t('simulated')}</strong></span></footer>
-        </> : activePage === 'Settings' ? <SettingsPage feedStatus={feedStatus} feedMessage={feedMessage} liveData={liveData} onConnect={connectMt5} onDisconnect={disconnectMt5} connecting={connecting} /> : activePage === 'Setups' ? <SetupsPage analysis={analysis} price={liveAnalysis ? price : analysis.price} tradePlan={tradePlan} timeframe={timeframe} feedStatus={hasLiveBars ? feedStatus : 'disconnected'} rewardRatio={rewardRatio} onRewardRatio={setRewardRatio} onSave={saveSetup} journalCount={journalEntries.length} isDuplicate={isDuplicate} /> : activePage === 'Journal' ? <JournalPage entries={journalEntries} onUpdate={updateJournalEntry} onDelete={deleteJournalEntry} onOpenSetups={openSetups} /> : <AlternatePage page={activePage} feedStatus={feedStatus} feedMessage={feedMessage} onConnect={connectMt5} onDisconnect={disconnectMt5} connecting={connecting} />}
+        </> : activePage === 'Settings' ? <SettingsPage feedStatus={feedStatus} feedMessage={feedMessage} liveData={liveData} onConnect={connectMt5} onDisconnect={disconnectMt5} connecting={connecting} /> : activePage === 'Setups' ? <SetupsPage analysis={analysis} price={liveAnalysis ? price : analysis.price} tradePlan={tradePlan} timeframe={timeframe} feedStatus={hasLiveBars ? feedStatus : 'disconnected'} rewardRatio={rewardRatio} onRewardRatio={setRewardRatio} onOpenJournal={openJournal} journalCount={journalEntries.length} /> : activePage === 'Journal' ? <JournalPage entries={journalEntries} onUpdate={updateJournalEntry} onDelete={deleteJournalEntry} onOpenSetups={openSetups} /> : <AlternatePage page={activePage} feedStatus={feedStatus} feedMessage={feedMessage} onConnect={connectMt5} onDisconnect={disconnectMt5} connecting={connecting} />}
       </main>
     </div>
     {dialog && <AppDialog kind={dialog} feedStatus={feedStatus} feedMessage={feedMessage} onClose={() => setDialog(null)} />}

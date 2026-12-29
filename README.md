@@ -64,10 +64,14 @@ The MT5 Python package communicates with the installed desktop terminal. Android
 
 ## Analysis and risk rules
 
-The current analysis is a transparent deterministic preview based on EMA, RSI, MACD, and ATR. With MT5 connected it uses selected-timeframe broker bars; it is not an LLM and has not been validated as a profitable strategy. The alignment score is not a probability of winning.
+The current analysis is a transparent deterministic rule preview based on EMA, RSI, MACD, ATR, and recent structure. It is not an LLM or a validated profitable strategy. The alignment score is not a probability of winning.
 
-Directional setup candidates can be saved to a browser-local journal. Journal statuses and notes are manually entered; results are not verified against account fills or historical broker data.
+Each distinct BUY or SELL rule result is recorded automatically once per symbol, timeframe, direction, and signal bar in this browser's local journal. A later broker OHLC bar can resolve the plan as TP or SL. If the same bar's high and low cross both levels, the result is marked ambiguous because OHLC bars do not reveal which level was reached first. Outcomes can be corrected manually in the journal.
+
+Live and demo win rates are calculated separately as `TP / (TP + SL)`. Pending, cancelled, and ambiguous results are excluded. The signal count is not an executed-trade count, and the journal is not synced between devices.
 
 The 1:2R and 1:3R target profiles set the estimated take-profit distance. Stop loss uses the farther of 1.5 × ATR(14) or the recent 12-bar swing plus one tick; take profit uses the selected R ratio. Live plans use the connected symbol's tick size and price precision. Demo plans use the displayed precision as a sample only. These are reference levels for review and do not place orders or size a position.
 
-News, economic-calendar events, trade execution, and real signal performance history are not connected.
+A win rate is not evidence of a reliable strategy on its own. Selecting parameters against the same historical sample can overfit, and published FX studies report that apparent rule performance may weaken after transaction costs and out-of-sample checks. See [Backtest overfitting in financial markets](https://escholarship.org/uc/item/4hn4t174) and [FX technical trading rules can be profitable sometimes!](https://www.sciencedirect.com/science/article/pii/S1057521916301958).
+
+News, economic-calendar events, order execution, and live account-fill verification are not connected.
